@@ -1,0 +1,719 @@
+---
+title: "2025 KEE Survey Univariate Analysis"
+output:
+  word_document: default
+  pdf_document: default
+date: "2025-09-04"
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(
+  echo = TRUE,
+  fig.align = "center",
+  out.extra = 'style="margin-bottom:0;"'
+)
+```
+
+
+```{r load_data, include=FALSE}
+library(tidyverse)
+survey_data <- read_csv('survey-data.csv')
+survey_data <- survey_data[-(1:2), ]
+survey_data[survey_data == "02-Apr"] <- "2-4"
+survey_data[survey_data == "05-Oct"] <- "5-10"
+
+survey_data <- survey_data %>%
+  mutate(across(everything(), ~ gsub("â€“", "", .))) |> 
+  mutate(across(everything(), ~ gsub("â€™", "'", .)))
+
+survey_data$Q19 <- gsub("Itâ€™s about right", "It's about right", survey_data$Q19)
+```
+### Q4: Which School/Research Institute/KEE Unit do you belong to?
+
+```{r Q4, echo=FALSE}
+survey_data |>
+  filter(!is.na(Q4)) |> 
+  ggplot(aes(x = Q4))+
+  geom_bar()+
+  labs(x = "", y = "Count") +
+  theme(axis.text.x = element_text(angle = 60, hjust = 1))
+```
+
+### Q6: What is your career pathway?
+
+```{r Q6, echo=FALSE}
+
+levels_order <- c(
+  "ERE Education",
+  "ERE Research",
+  "ERE KEE/Enterprise",
+  "ERE Balanced",
+  "CAO",
+  "CLIN",
+  "MSA",
+  "RESN",
+  "TAE",
+  "Don't know"
+)
+
+survey_data |>
+  filter(!is.na(Q6)) |> 
+  ggplot(aes(x = Q6))+
+  geom_bar()+
+  labs(x = "", y = "Count") +
+  scale_x_discrete(drop = FALSE, limits = levels_order) +
+  theme(axis.text.x = element_text(angle = 60, hjust = 1))
+```
+
+### Q8: What is your pay level?
+
+```{r Q8, echo=FALSE}
+survey_data |>
+  filter(!is.na(Q8)) |> 
+  ggplot(aes(x = Q8))+
+  geom_bar()+
+  labs(x = "", y = "Count") +
+  theme(axis.text.x = element_text(angle = 60, hjust = 1))
+```
+
+### Q9: What do you consider to be your career stage?
+
+```{r Q9, echo=FALSE}
+survey_data$Q19 <- factor(survey_data$Q19)
+levels(survey_data$Q19)[3] <- "It's about right"
+
+levels_order <- c(
+  "I am allocated less time than I require",
+  "It's about right",
+  "I am allocated more time than I require"
+)
+
+survey_data |>
+  filter(!is.na(Q19)) |> 
+  ggplot(aes(x = str_wrap(Q19, width = 20))) +   
+  geom_bar() +
+  labs(x = "", y = "Count") +
+  scale_x_discrete(drop = FALSE, limits = str_wrap(levels_order, width = 20)) +
+  theme(axis.text.x = element_text(angle = 60, hjust = 1))
+```
+
+### Q10: Do you conduct KEE activities or plan to conduct them in the future?
+
+```{r Q10, echo=FALSE}
+survey_data |>
+  filter(!is.na(Q10)) |> 
+  ggplot(aes(x = str_wrap(Q10, width=20)))+
+  geom_bar()+
+  labs(x = "", y = "Count") +
+  theme(axis.text.x = element_text(angle = 60, hjust = 1))
+```
+
+### Q11: [Multiple answer question] How would you classify your KEE activities (inc. your previous or planned KEE activities)? Select as many as necessary.
+
+```{r Q11, echo=FALSE}
+activities <- c(
+  "Collaborations with external organisations",
+  "Consultancy for external organisations",
+  "Continued Professional Development (CPD)",
+  "Patient care provision",
+  "Policy",
+  "Providing access to facilities",
+  "Providing services used by other groups in the university",
+  "Spin out/Startup company",
+  "Training (internal or external to the university)",
+  "Other"
+)
+
+q11_counts <- survey_data %>%
+  filter(!is.na(Q11)) |>
+  # for each activity, check if it appears in Q11
+  mutate(id = row_number()) %>%
+  pivot_longer(cols = Q11, names_to = "question", values_to = "response") %>%
+  rowwise() %>%
+  mutate(matches = list(activities[str_detect(response, fixed(activities))])) %>%
+  unnest(matches) %>%
+  count(matches, sort = TRUE, name = "n") %>%
+  rename(Q11 = matches) |>
+  ungroup() %>%
+  # order factor by descending count
+  mutate(Q11 = factor(Q11, levels = Q11[order(-n)]))
+
+q11_counts <- q11_counts %>%
+  mutate(Q11_wrapped = str_wrap(Q11, width = 30),
+         Q11_ordered = factor(Q11_wrapped, levels = Q11_wrapped[order(-n)]))
+  
+
+# Plot
+ggplot(q11_counts, aes(x = Q11_ordered, y = n)) +
+  geom_col() +
+  labs(x = "", y = "Count") +
+  theme(axis.text.x = element_text(angle = 70, hjust = 1))
+
+```
+
+### Q12: Do you anticipate that your level of KEE activities will increase, decrease, or stay the same over the next few years?
+
+```{r Q12, echo=FALSE}
+levels_order <- c(
+  "Increase",
+  "Stay the same",
+  "Decrease",
+  "N/A"
+)
+
+survey_data |>
+  filter(!is.na(Q12)) |> 
+  ggplot(aes(x = Q12))+
+  geom_bar()+
+  scale_x_discrete(drop = FALSE, limits = levels_order) +
+  labs(x = "", y = "Count") +
+  theme(axis.text.x = element_text(angle = 60, hjust = 1))
+```
+
+### Q13: How many people in your internal team are involved in conducting your KEE activity (or your previous or planned KEE activities)?
+
+```{r Q13, echo=FALSE}
+survey_data |>
+  filter(!is.na(Q13)) |> 
+  ggplot(aes(x = Q13))+
+  geom_bar()+
+  labs(x = "", y = "Count") +
+  theme(axis.text.x = element_text(angle = 60, hjust = 1))
+```
+
+### Q14: Rate your experience of the following KEE support services. Select a response for each.
+
+```{r Q14, echo=FALSE, fig.show='hold'}
+levels_order <- c(
+  "Not heard of",
+  "Heard of but not worked with",
+  "Unfavourable experience",
+  "Neutral experience",
+  "Favourable experience"
+)
+
+for (i in 1:22) {
+  colname <- paste0("Q14_", i)
+  survey_data[[colname]] <- factor(survey_data[[colname]], levels = levels_order)
+}
+
+question_title <- c(
+  "Associate Deans KEE",
+  "Deputy Heads of School KEE",
+  "EAST",
+  "ECS Partners",
+  "Estates and Facilities",
+  "Export and Security",
+  "Faculty Finance",
+  "Finance Research Hub",
+  "Future Worlds",
+  "Human Resources",
+  "Research Design Service",
+  "Research Software Engineering Group (SRSG)",
+  "RIS: Business Acceleration team",
+  "RIS: Enterprise and IP Contracts",
+  "RIS: Impact Funding team",
+  "RIS: Industry Relations team",
+  "RIS: Public Engagement with Research (PERu)",
+  "RIS: Public Policy|Southampton",
+  "RIS: Research Information and Systems team",
+  "RIS: Strategic Innovation Program (SIP)",
+  "RIS: Technology Transfer and IP",
+  "SETsquared"
+)
+
+for (i in 1:22) {
+  colname <- paste0("Q14_", i)
+
+  p <- survey_data |>
+    filter(!is.na(.data[[colname]])) |>
+    ggplot(aes(x = .data[[colname]])) +
+    geom_bar() +
+    scale_x_discrete(drop = FALSE, limits = levels_order) +
+    labs(title=question_title[i],
+         x="", y="Count") +
+    theme(axis.text.x = element_text(angle = 45, hjust = 1))
+
+  print(p)  # needed inside loop
+}
+```
+
+### Q15: How confident are you that you can access help to support your KEE activities?
+
+```{r Q15, echo=FALSE}
+survey_data |>
+  filter(!is.na(Q15_1)) |> 
+  ggplot(aes(x = Q15_1))+
+  geom_bar()+
+  labs(x = "", y = "Count") +
+  theme(axis.text.x = element_text(angle = 60, hjust = 1))
+```
+
+
+### Q16: How has the level of support for KEE activities changed in the past 3 years?
+
+```{r Q16, echo=FALSE}
+levels_order <- c(
+  "Improved",
+  "Stayed the same",
+  "Declined"
+)
+survey_data |>
+  filter(!is.na(Q16)) |> 
+  ggplot(aes(x = Q16))+
+  geom_bar()+
+  labs(x = "", y = "Count") +
+  scale_x_discrete(drop = FALSE, limits = levels_order) +
+  theme(axis.text.x = element_text(angle = 60, hjust = 1))
+```
+
+### Q18: What percentage of your workload allocation is dedicated to KEE?
+
+```{r Q18, echo=FALSE}
+levels_order <- c(
+  "I am not part of the\nworkload allocation system",
+  "0%",
+  "1-20%",
+  "21-40%",
+  "41-60%",
+  "61-80%",
+  "81-99%",
+  "100%"
+)
+
+survey_data |>
+  filter(!is.na(Q18)) |>
+  ggplot(aes(x = str_wrap(Q18, width = 17))) +   # wrap after ~15 characters
+  geom_bar() +
+  labs(x = "", y = "Count") +
+  scale_x_discrete(drop = FALSE, limits = str_wrap(levels_order, width = 17)) +
+  theme(axis.text.x = element_text(angle = 60, hjust = 1))
+```
+
+### Q19: Is your workload allocation for KEE activities accurate?
+
+```{r Q19, echo=FALSE}
+survey_data$Q19 <- factor(survey_data$Q19)
+levels(survey_data$Q19)[3] <- "It's about right"
+
+levels_order <- c(
+  "I am allocated less time than I require",
+  "It's about right",
+  "I am allocated more time than I require"
+)
+
+survey_data |>
+  filter(!is.na(Q19)) |> 
+  ggplot(aes(x = str_wrap(Q19, width = 20))) +   
+  geom_bar() +
+  labs(x = "", y = "Count") +
+  scale_x_discrete(drop = FALSE, limits = str_wrap(levels_order, width = 20)) +
+  theme(axis.text.x = element_text(angle = 60, hjust = 1))
+```
+
+### Q20:[Multiple answer question] When do you do this extra work? Select all that apply.
+
+```{r Q20, echo=FALSE}
+extra_work <- c(
+  "In the evenings",
+  "On the weekend",
+  "During holidays",
+  "At the expense of my other work"
+)
+
+q20_counts <- survey_data %>%
+  filter(!is.na(Q20)) |>
+  # for each activity, check if it appears in Q11
+  mutate(id = row_number()) %>%
+  pivot_longer(cols = Q20, names_to = "question", values_to = "response") %>%
+  rowwise() %>%
+  mutate(matches = list(extra_work[str_detect(response, fixed(extra_work))])) %>%
+  unnest(matches) %>%
+  count(matches, sort = TRUE, name = "n") %>%
+  rename(Q20 = matches)
+
+
+# Plot
+ggplot(q20_counts, aes(x = Q20, y = n)) +
+  geom_col() +
+  labs(x = "", y = "Count") +
+  scale_x_discrete(drop = FALSE, limits = extra_work) +
+  theme(axis.text.x = element_text(angle = 60, hjust = 1))
+
+```
+
+
+### Q21: What level of influence do you have in directing policy on KEE?
+
+```{r Q21, echo=FALSE, fig.show='hold'}
+levels_order <- c(
+  "1 - No influence",
+  "2",
+  "3",
+  "4",
+  "5 - Significant influence"
+)
+
+for (i in 1:3) {
+  colname <- paste0("Q21_", i)
+  survey_data[[colname]] <- factor(survey_data[[colname]], levels = levels_order)
+}
+
+question_title <- c(
+  "Within your school/unit",
+  "Within the faculty",
+  "Within the university"
+)
+
+for (i in 1:3) {
+  colname <- paste0("Q21_", i)
+
+  p <- survey_data |>
+    filter(!is.na(.data[[colname]])) |>
+    ggplot(aes(x = .data[[colname]])) +
+    geom_bar() +
+    scale_x_discrete(drop = FALSE, limits = levels_order) +
+    labs(title=question_title[i],
+         x="") +
+    theme(axis.text.x = element_text(angle = 45, hjust = 1))
+
+  print(p)  # needed inside loop
+}
+```
+
+### Q22: To what extent do you believe KEE activities of staff are valued?
+
+```{r Q22, echo=FALSE, fig.show='hold'}
+levels_order <- c(
+  "1 - Not valued at all",
+  "2",
+  "3",
+  "4",
+  "5 - Highly valued"
+)
+
+for (i in 1:3) {
+  colname <- paste0("Q22_", i)
+  survey_data[[colname]] <- factor(survey_data[[colname]], levels = levels_order)
+}
+
+question_title <- c(
+  "Within your school/unit",
+  "Within the faculty",
+  "Within the university"
+)
+
+for (i in 1:3) {
+  colname <- paste0("Q22_", i)
+
+  p <- survey_data |>
+    filter(!is.na(.data[[colname]])) |>
+    ggplot(aes(x = .data[[colname]])) +
+    geom_bar() +
+    scale_x_discrete(drop = FALSE, limits = levels_order) +
+    labs(title=question_title[i],
+         x="") +
+    theme(axis.text.x = element_text(angle = 45, hjust = 1))
+
+  print(p)  # needed inside loop
+}
+```
+
+### Q24: (for ERE and CLIN career pathways) Have you applied for a promotion at the University in the last 3 years?
+
+```{r Q24, echo=FALSE}
+survey_data |>
+  filter(!is.na(Q24)) |> 
+  ggplot(aes(x = Q24))+
+  geom_bar()+
+  labs(x = "", y = "Count") +
+  theme(axis.text.x = element_text(angle = 60, hjust = 1))
+```
+
+### Q25: (for CAO, MSA, RESN, and TAE career pathways) Have you applied for a more senior position in the last 3 years?
+
+```{r Q25, echo=FALSE}
+survey_data |>
+  filter(!is.na(Q25)) |> 
+  ggplot(aes(x = Q25))+
+  geom_bar()+
+  labs(x = "", y = "Count") +
+  theme(axis.text.x = element_text(angle = 60, hjust = 1))
+```
+
+### Q26: In your most recent application for promotion/a more senior position, to which level did you apply?
+
+```{r Q26, echo=FALSE}
+survey_data |>
+  filter(!is.na(Q26)) |> 
+  ggplot(aes(x = Q26))+
+  geom_bar()+
+  labs(x = "", y = "Count") +
+  theme(axis.text.x = element_text(angle = 60, hjust = 1))
+```
+
+### Q27: Were you successful in your promotion/application for a more senior position?
+
+```{r Q27, echo=FALSE}
+survey_data |>
+  filter(!is.na(Q27)) |> 
+  ggplot(aes(x = Q27))+
+  geom_bar()+
+  labs(x = "", y = "Count") +
+  theme(axis.text.x = element_text(angle = 60, hjust = 1))
+```
+
+### Q28: What was your experience of the promotion process/application for a more senior position?
+
+```{r Q28_1, echo=FALSE}
+survey_data |>
+  filter(!is.na(Q28_1)) |> 
+  ggplot(aes(x = Q28_1))+
+  geom_bar()+
+  labs(x = "", y = "Count") +
+  theme(axis.text.x = element_text(angle = 60, hjust = 1))
+```
+
+### Q29: How important do you think that KEE activities were to the success of your promotion/application for a more senior position?
+
+```{r Q29, echo=FALSE}
+survey_data |>
+  filter(!is.na(Q29_1)) |> 
+  ggplot(aes(x = Q29_1))+
+  geom_bar()+
+  labs(x = "", y = "Count") +
+  theme(axis.text.x = element_text(angle = 60, hjust = 1))
+```
+
+### Q30: Did you make use of any of the promotion support opportunities offered?
+
+```{r Q30, echo=FALSE}
+survey_data |>
+  filter(!is.na(Q30)) |> 
+  ggplot(aes(x = Q30))+
+  geom_bar()+
+  labs(x = "", y = "Count") +
+  theme(axis.text.x = element_text(angle = 60, hjust = 1))
+```
+
+### Q31: [multiple answers] Which promotion support opportunities did you make use of? Select all that apply.
+
+```{r Q31, echo=FALSE}
+levels_order <- c(
+  "Information sessions (University and/or Faculty)",
+  "1:1 mentoring",
+  "Writing retreat",
+  "Feedback on draft application and CV ahead of submission",
+  "Other"
+)
+
+q31_counts <- survey_data %>%
+  filter(!is.na(Q31)) |>
+  # for each activity, check if it appears in Q11
+  mutate(id = row_number()) %>%
+  pivot_longer(cols = Q31, names_to = "question", values_to = "response") %>%
+  rowwise() %>%
+  mutate(matches = list(levels_order[str_detect(response, fixed(levels_order))])) %>%
+  unnest(matches) %>%
+  count(matches, sort = TRUE, name = "n") %>%
+  rename(Q31 = matches)
+
+q31_counts <- q31_counts %>%
+  mutate(Q31_wrapped = str_wrap(Q31, width = 30),
+         Q31_ordered = factor(Q31_wrapped, levels = Q31_wrapped[order(-n)]))
+
+
+
+# Plot
+ggplot(q31_counts, aes(x = str_wrap(Q31_ordered, width = 20), y = n)) +
+  geom_col() +
+  labs(x = "", y = "Count") +
+  scale_x_discrete(drop = FALSE, limits = str_wrap(levels_order, width = 20)) +
+  theme(axis.text.x = element_text(angle = 60, hjust = 1))
+```
+
+### Q32: How helpful was your line manager during your promotion, and once the outcome was known?
+
+```{r Q32, echo=FALSE}
+survey_data |>
+  filter(!is.na(Q32_1)) |> 
+  ggplot(aes(x = Q32_1))+
+  geom_bar()+
+  labs(x = "", y = "Count") +
+  theme(axis.text.x = element_text(angle = 60, hjust = 1))
+```
+
+### Q33: How helpful was your line manager during your application for a more senior position, and once the outcome was known?
+
+```{r Q33, echo=FALSE}
+
+levels_order <- c(
+  "1 - Very poor",
+  "2",
+  "3",
+  "4",
+  "5 - Very good"
+)
+survey_data |>
+  filter(!is.na(Q33_1)) |> 
+  ggplot(aes(x = Q33_1))+
+  geom_bar()+
+  scale_x_discrete(drop = FALSE, limits = levels_order) +
+  labs(x = "", y = "Count") +
+  theme(axis.text.x = element_text(angle = 60, hjust = 1))
+```
+
+## Demographics
+
+### Q41: How do you describe your gender identity?
+
+```{r Q41, echo=FALSE}
+survey_data |>
+  filter(!is.na(Q41)) |> 
+  ggplot(aes(x = Q41))+
+  geom_bar()+
+  labs(x = "", y = "Count") +
+  theme(axis.text.x = element_text(angle = 60, hjust = 1))
+```
+
+### Q42: Do you identify with the gender you were assigned at birth?
+
+```{r Q42, echo=FALSE}
+
+levels_order <- c(
+  "Yes",
+  "No",
+  "Prefer not to say"
+)
+
+survey_data |>
+  filter(!is.na(Q42)) |> 
+  ggplot(aes(x = Q42))+
+  geom_bar()+
+  scale_x_discrete(drop = FALSE, limits = levels_order) +
+  labs(x = "", y = "Count") +
+  theme(axis.text.x = element_text(angle = 60, hjust = 1))
+```
+
+### Q43: What is your sexual identity?
+
+```{r Q43, echo=FALSE}
+survey_data |>
+  filter(!is.na(Q43)) |> 
+  ggplot(aes(x = Q43))+
+  geom_bar()+
+  labs(x = "", y = "Count") +
+  theme(axis.text.x = element_text(angle = 60, hjust = 1))
+```
+
+### Q44: What is your age?
+
+```{r Q44, echo=FALSE}
+survey_data |>
+  filter(!is.na(Q44)) |> 
+  ggplot(aes(x = Q44))+
+  geom_bar()+
+  labs(x = "", y = "Count") +
+  theme(axis.text.x = element_text(angle = 60, hjust = 1))
+```
+
+### Q45: How would you describe your social class?
+
+```{r Q45, echo=FALSE}
+
+levels_order <- c(
+  "Working class",
+  "First generation middle class",
+  "Middle class",
+  "Upper class",
+  "Other",
+  "Prefer not to say"
+)
+
+survey_data |>
+  filter(!is.na(Q45)) |> 
+  ggplot(aes(x = Q45))+
+  geom_bar()+
+  scale_x_discrete(drop = FALSE, limits = levels_order) +
+  labs(x = "", y = "Count") +
+  theme(axis.text.x = element_text(angle = 60, hjust = 1))
+```
+
+### Q46: Do you consider yourself to have a disability?
+
+```{r Q46, echo=FALSE}
+
+levels_order <- c(
+  "Yes",
+  "No",
+  "Prefer not to say"
+)
+survey_data |>
+  filter(!is.na(Q46)) |> 
+  ggplot(aes(x = Q46))+
+  geom_bar()+
+  scale_x_discrete(drop = FALSE, limits = levels_order) +
+  labs(x = "", y = "Count") +
+  theme(axis.text.x = element_text(angle = 60, hjust = 1))
+```
+
+### Q47: [multiple answers] Do you have any caring responsibilities?
+
+```{r Q47, echo=FALSE}
+
+levels_order <- c(
+  "No",
+  "Yes - Under 18",
+  "Yes - Adult",
+  "Prefer not to say"
+)
+
+q47_counts <- survey_data %>%
+  filter(!is.na(Q47)) |>
+  mutate(id = row_number()) %>%
+  pivot_longer(cols = Q47, names_to = "question", values_to = "response") %>%
+  rowwise() %>%
+  mutate(matches = list(levels_order[str_detect(response, fixed(levels_order))])) %>%
+  unnest(matches) %>%
+  count(matches, sort = TRUE, name = "n") %>%
+  rename(Q47 = matches)
+
+
+# Plot
+ggplot(q47_counts, aes(x = Q47, y = n)) +
+  geom_col() +
+  labs(x = "", y = "Count") +
+  scale_x_discrete(drop = FALSE, limits = levels_order) +
+  theme(axis.text.x = element_text(angle = 60, hjust = 1))
+```
+
+### Q48: Is English your first language?
+
+```{r Q48, echo=FALSE}
+levels_order <- c(
+  "Yes",
+  "No",
+  "Prefer not to say"
+)
+
+survey_data |>
+  filter(!is.na(Q48)) |> 
+  ggplot(aes(x = Q48))+
+  geom_bar()+
+  scale_x_discrete(drop = FALSE, limits = levels_order) +
+  labs(x = "", y = "Count") +
+  theme(axis.text.x = element_text(angle = 60, hjust = 1))
+```
+
+### Q49: Ethnicity
+
+```{r Q49, echo=FALSE}
+survey_data |>
+  filter(!is.na(Q49)) |> 
+  ggplot(aes(x = str_wrap(Q49, width=20)))+
+  geom_bar()+
+  labs(x = "", y = "Count") +
+  theme(axis.text.x = element_text(angle = 60, hjust = 1))
+```
+
+
